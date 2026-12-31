@@ -18,7 +18,10 @@ export interface ProjectDocument {
   mainPoints: string | null; // one point per line, null = not written yet
   aiYear: number | null; // what the AI decided before any staff correction
   aiCategory: string | null;
-  uploadedAt: string;
+  uploadedBy: string | null; // null for files from before this was recorded
+  uploadedAt: string | null;
+  editedBy: string | null; // the last person who confirmed or changed the details
+  editedAt: string | null;
 }
 
 const API_BASE = "http://localhost:8080/api";
@@ -117,11 +120,23 @@ export function fileUrl(id: number, download = false): string {
   return `${API_BASE}/documents/${id}/file${download ? "?download=true" : ""}`;
 }
 
-export async function uploadDocument(file: File): Promise<ProjectDocument> {
+/** allowCopy: store the file although the same file is already in the system. */
+export async function uploadDocument(file: File, allowCopy = false): Promise<ProjectDocument> {
   const form = new FormData();
   form.append("file", file);
-  const res = await http.post<ProjectDocument>("/documents", form);
+  const res = await http.post<ProjectDocument>("/documents", form, { params: { allowCopy } });
   return res.data;
+}
+
+/** After a refused upload: the record that already has the same file, if that was the reason. */
+export function existingDocument(e: unknown): ProjectDocument | undefined {
+  return axios.isAxiosError(e) && e.response?.status === 409 ? e.response.data?.existing : undefined;
+}
+
+/** For example "Uploaded by Aminah, 31 Dec 2026, 21:40". The name is left out when it was not recorded. */
+export function activityText(action: string, by: string | null, at: string | null): string {
+  const when = at && new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return [by ? `${action} by ${by}` : action, when].filter(Boolean).join(", ");
 }
 
 export const STATUSES = ["AUTO_ACCEPTED", "NEEDS_REVIEW", "CONFIRMED"] as const;

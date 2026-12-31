@@ -1,5 +1,6 @@
 package com.pita.docmanager.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -60,5 +61,18 @@ public class ProjectDocument {
     public Integer aiYear;
     public String aiCategory;
 
+    /** Who uploaded the file. Empty (null) for files from before this was recorded. */
+    @Column(length = 100)
+    public String uploadedBy;
     public LocalDateTime uploadedAt;
+
+    /** The last person who confirmed or changed the details, and when. */
+    @Column(length = 100)
+    public String editedBy;
+    public LocalDateTime editedAt;
+
+    /** SHA-256 code of the file content. Two files with the same code are the same file. */
+    @JsonIgnore
+    @Column(length = 64)
+    public String contentHash;
 }

@@ -789,7 +789,7 @@ public class RecordsAgentService {
             }
             case SAME_CATEGORY -> documents.renameCategory(r.oldValue, r.newValue);
             case YEAR_CONFLICT -> {
-                for (Long target : numbers(r.targetIds)) documents.confirm(target, null, Integer.valueOf(r.newValue), null, null);
+                for (Long target : numbers(r.targetIds)) documents.confirm(target, null, Integer.valueOf(r.newValue), null, null, user);
             }
             default -> throw new IllegalStateException(r.type);
         }

@@ -67,10 +67,10 @@ The original PDF or image is saved in a year and category folder, such as `backe
 1. `App.tsx` gets the file and calls `uploadDocument()` in `api.ts`.
 2. `api.ts` sends `POST /api/documents` to the backend.
 3. `DocumentController.java` receives it and checks that it is a PDF, PNG or JPG.
-4. `DocumentService.java` saves the file and asks `AiService.java` to read it.
+4. `DocumentService.java` checks if the same file is already stored. If yes, the website shows the existing record, and you choose **Cancel** or **Upload anyway**. If no, it saves the file and asks `AiService.java` to read it.
 5. Gemini returns the project name, year, proof, reason, category, tags, summary, main points and confidence.
    If the AI is sure, the system creates the folder and puts the file in it (see section 4).
-6. `ProjectDocumentRepository.java` saves the record in PostgreSQL.
+6. `ProjectDocumentRepository.java` saves the record in PostgreSQL, with the name of the person who uploaded it. If this fails, the file is removed again.
 7. The result goes back to React, which shows it in the table.
 
 ## 3. CRUD: where it is
@@ -220,8 +220,6 @@ Logging in is not a major use case. It is a precondition of all of them.
 
 **In the SRS and SDD but not built yet**
 
-- A warning when the same file is uploaded twice (FR-DOC-03)
-- A record of who uploaded and edited a file (FR-DOC-08)
 - The 12-table database of the SDD. The prototype still uses 6 tables. `docs/database.sql` is the design; do not run it on your real database.
 - HTTPS, daily backup, and one Docker command for all parts
 
@@ -247,7 +245,7 @@ Before the meeting: run the system, delete the old assignment files on the Docum
 8. **Dashboard, Timeline and report:** show the AI automation rate, then download the Excel or PDF report.
 9. **Delete:** open ⋯ on one sample and choose Delete.
 10. **Login:** show the Administration page, then log in as a staff user to show that this page is gone.
-11. **Records Agent:** upload all files in `sample-documents/agent-demo` together and touch nothing. After one to four minutes the number beside **Records Agent** goes up.
+11. **Records Agent:** upload all files in `sample-documents/agent-demo` together. The system warns that `05_final_copy (1).pdf` is the same as another file: select **Upload anyway** so the agent has a copy to find. Then touch nothing. After one to four minutes the number beside **Records Agent** goes up.
     Show the briefing, the proof of a recommendation, approve the extra copy, reject one, then show the activity log.
     Say: "I did not ask it anything. It started by itself, and it asks before every important change."
 12. **Next:** testing the AI's accuracy.

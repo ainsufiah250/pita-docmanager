@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import AiDecision from "./AiDecision";
-import { askDocument, errorText, fileUrl, getMainPoints, STATUS_LABEL, type ProjectDocument } from "./api";
+import { activityText, askDocument, errorText, fileUrl, getMainPoints, STATUS_LABEL, type ProjectDocument } from "./api";
 import type { Message } from "./Assistant";
 
 interface Props {
@@ -27,6 +27,10 @@ export default function DocumentPage({ doc, backTo, onBack, onEdit }: Props) {
           <button type="button" onClick={onEdit}>{doc.status === "NEEDS_REVIEW" ? "Review" : "Edit details"}</button>
           <a className="btn" href={fileUrl(doc.id, true)}>Download</a>
         </div>
+        <p className="hint">
+          {activityText("Uploaded", doc.uploadedBy, doc.uploadedAt)}
+          {doc.editedAt && <>{" · "}{activityText("Last edited", doc.editedBy, doc.editedAt)}</>}
+        </p>
       </div>
       <div className="doc-page">
         <div>

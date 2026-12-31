@@ -1,12 +1,16 @@
 package com.pita.docmanager.web;
 
+import com.pita.docmanager.model.AppUser;
 import com.pita.docmanager.model.ProjectDocument;
 import com.pita.docmanager.service.DocumentService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +31,7 @@ import java.util.Set;
 @RequestMapping("/api/documents")
 public class DocumentController {
 
+    private static final Logger log = LoggerFactory.getLogger(DocumentController.class);
     private static final Set<String> ALLOWED = Set.of("application/pdf", "image/png", "image/jpeg");
 
     private final DocumentService service;
@@ -35,16 +40,29 @@ public class DocumentController {
         this.service = service;
     }
 
-    /** Upload a file: the AI extracts the project information and the record is saved. */
+    /**
+     * Upload a file: the AI extracts the project information and the record is saved.
+     * If the same content is already stored, the answer is 409 with the existing record.
+     * With ?allowCopy=true the file is stored anyway.
+     */
     @PostMapping
-    public ResponseEntity<?> upload(@RequestParam("file") MultipartFile file) throws Exception {
+    public ResponseEntity<?> upload(@RequestParam("file") MultipartFile file,
+                                    @RequestParam(defaultValue = "false") boolean allowCopy,
+                                    @AuthenticationPrincipal AppUser user) {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "The file is empty."));
         }
         if (file.getContentType() == null || !ALLOWED.contains(file.getContentType())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Only PDF, PNG and JPG files are supported."));
         }
-        return ResponseEntity.ok(service.upload(file));
+        try {
+            return ResponseEntity.ok(service.upload(file, user.name, allowCopy));
+        } catch (DocumentService.AlreadyStoredException e) {
+            return ResponseEntity.status(409).body(Map.of("error", e.getMessage(), "existing", e.existing));
+        } catch (Exception e) { // the disk or the database does not work
+            log.error("Upload failed", e);
+            return ResponseEntity.status(500).body(Map.of("error", "The file could not be stored, so nothing was saved. Please try again."));
+        }
     }
 
     /**
@@ -156,9 +174,10 @@ public class DocumentController {
 
     /** The user reviews the AI result and confirms or corrects it. */
     @PutMapping("/{id}/confirm")
-    public ResponseEntity<?> confirm(@PathVariable Long id, @RequestBody ConfirmRequest req) throws Exception {
+    public ResponseEntity<?> confirm(@PathVariable Long id, @RequestBody ConfirmRequest req,
+                                     @AuthenticationPrincipal AppUser user) throws Exception {
         try {
-            return service.confirm(id, req.projectName(), req.projectYear(), req.category(), req.tags())
+            return service.confirm(id, req.projectName(), req.projectYear(), req.category(), req.tags(), user.name)
                     .<ResponseEntity<?>>map(ResponseEntity::ok)
                     .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "Document not found.")));
         } catch (IllegalArgumentException e) {

@@ -13,13 +13,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,25 +59,90 @@ public class DocumentService {
         this.ai = ai;
     }
 
-    public ProjectDocument upload(MultipartFile file) throws IOException {
+    /** The same content is already stored. The website shows the existing record and asks what to do. */
+    public static class AlreadyStoredException extends Exception {
+        public final transient ProjectDocument existing;
+
+        AlreadyStoredException(ProjectDocument existing) {
+            super("This file is already in the system.");
+            this.existing = existing;
+        }
+    }
+
+    /**
+     * Stores a new file and lets the AI read it.
+     * allowCopy = the user saw the warning about the same file and still wants to store it.
+     * If something fails, neither the file nor the record is kept.
+     */
+    public ProjectDocument upload(MultipartFile file, String user, boolean allowCopy) throws IOException, AlreadyStoredException {
         String original = file.getOriginalFilename() == null
                 ? "file" : Paths.get(file.getOriginalFilename()).getFileName().toString();
         byte[] bytes = file.getBytes();
+        String hash = hashOf(new ByteArrayInputStream(bytes));
+        if (!allowCopy) {
+            Optional<ProjectDocument> same = repo.findFirstByContentHashOrderByIdAsc(hash);
+            if (same.isPresent()) throw new AlreadyStoredException(same.get());
+        }
 
         Path dir = Paths.get(storageDir);
         Files.createDirectories(dir);
         String stored = UUID.randomUUID() + "_" + original.replaceAll("[^A-Za-z0-9._-]", "_");
-        Files.write(dir.resolve(stored), bytes);
 
         ProjectDocument d = new ProjectDocument();
         d.originalFileName = original;
         d.storedFileName = stored;
         d.contentType = file.getContentType();
+        d.contentHash = hash;
+        d.uploadedBy = user;
         d.uploadedAt = LocalDateTime.now();
-        applyAiResult(d, ai.analyse(bytes, d.contentType, original, knowledge()));
-        // The AI is sure: put the file in its folder without asking. Otherwise it waits for a person.
-        if ("AUTO_ACCEPTED".equals(d.status)) moveToFolder(d);
-        return repo.save(d);
+        try {
+            Files.write(dir.resolve(stored), bytes);
+            applyAiResult(d, ai.analyse(bytes, d.contentType, original, knowledge()));
+            // The AI is sure: put the file in its folder without asking. Otherwise it waits for a person.
+            if ("AUTO_ACCEPTED".equals(d.status)) moveToFolder(d);
+            return repo.save(d);
+        } catch (IOException | RuntimeException e) {
+            removeFile(d); // no record was saved, so the file must not stay either
+            throw e;
+        }
+    }
+
+    /** Cleans up after a failed upload. The first error is the important one, so a second one is only logged. */
+    private void removeFile(ProjectDocument d) {
+        Optional<Path> path = pathOf(d);
+        if (path.isEmpty()) return;
+        try {
+            Files.deleteIfExists(path.get());
+            removeIfEmpty(path.get().getParent());
+        } catch (IOException e) {
+            log.warn("Could not remove the file of a failed upload: {}", e.getMessage());
+        }
+    }
+
+    private static String hashOf(InputStream in) throws IOException {
+        try (in) {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] part = new byte[65536];
+            for (int n; (n = in.read(part)) > 0; ) sha.update(part, 0, n);
+            return HexFormat.of().formatHex(sha.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Java version has SHA-256
+        }
+    }
+
+    /** When the system starts: adds the content code to files that were uploaded before it was saved. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void addMissingHashes() {
+        for (ProjectDocument d : repo.findAllByContentHashIsNull()) {
+            Optional<Path> path = pathOf(d);
+            if (path.isEmpty()) continue;
+            try {
+                d.contentHash = hashOf(Files.newInputStream(path.get()));
+                repo.save(d);
+            } catch (IOException e) {
+                log.warn("Could not read document {} to add its content code: {}", d.id, e.getMessage());
+            }
+        }
     }
 
     /** Reads an existing document again, e.g. after MOCK mode or when the AI limit was reached. */
@@ -550,7 +620,7 @@ public class DocumentService {
     }
 
     public Optional<ProjectDocument> confirm(Long id, String projectName, Integer projectYear,
-                                             String category, String tags) throws IOException {
+                                             String category, String tags, String user) throws IOException {
         // The form checks these too, but the server must never trust the browser.
         if (projectName != null && projectName.isBlank()) throw new IllegalArgumentException("Write the project name.");
         if (projectYear != null && (projectYear < 1950 || projectYear > 2100)) throw new IllegalArgumentException("The project year must be from 1950 to 2100.");
@@ -563,6 +633,8 @@ public class DocumentService {
         if (category != null) d.category = tidyCategory(category);
         if (tags != null) d.tags = cleanTags(tags);
         d.status = "CONFIRMED";
+        d.editedBy = user;
+        d.editedAt = LocalDateTime.now();
         moveToFolder(d); // a corrected year or category also moves the file
         return Optional.of(repo.save(d));
     }

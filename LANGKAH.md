@@ -1,4 +1,4 @@
-# PED Document Manager - Langkah 1 (backend + React)
+# Document Manager - Langkah 1 (backend + React)
 
 Keperluan: VS Code, Docker Desktop (running), Java 17+, Node.js 20+.
 

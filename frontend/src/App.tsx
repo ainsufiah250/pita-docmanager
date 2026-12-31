@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   countRecommendations,
   deleteDocument,
+  errorText,
+  existingDocument,
   getSummary,
   listCategories,
   listDocuments,
@@ -43,6 +45,8 @@ const PAGES: { view: View; label: string; about: string }[] = [
   { view: "assistant", label: "Ask AI", about: "Ask about your documents in English or Bahasa Malaysia. The AI can search and read, but it cannot change or delete." },
   { view: "admin", label: "Administration", about: "Manage user accounts and document categories." },
 ];
+
+const MAX_BYTES = 15 * 1024 * 1024; // the same limit as in application.properties
 
 interface Props {
   user: User;
@@ -117,19 +121,35 @@ export default function App({ user, onLogout, onChangePassword }: Props) {
     if (found) setOpened(found);
   }
 
+  /** Uploads one file and tells what happened to it. */
+  async function send(file: File, allowCopy: boolean): Promise<UploadResult> {
+    if (file.size > MAX_BYTES) return { fileName: file.name, error: "This file is larger than 15 MB." };
+    try {
+      return { fileName: file.name, doc: await uploadDocument(file, allowCopy) };
+    } catch (e) {
+      const existing = existingDocument(e);
+      return existing ? { fileName: file.name, file, existing } : { fileName: file.name, error: errorText(e) };
+    }
+  }
+
+  /** The same file is already stored, but the user wants a second copy. */
+  async function onUploadAnyway(result: UploadResult) {
+    if (!result.file || busy) return;
+    setBusy(`AI is reading ${result.fileName}...`);
+    const next = await send(result.file, true);
+    setResults((r) => r.map((x) => (x === result ? next : x)));
+    setBusy("");
+    load();
+  }
+
   /** Uploads the chosen files one by one. The AI reads each file and decides by itself. */
   async function onFiles(files: File[]) {
     if (files.length === 0 || busy) return;
     setResults([]);
     for (const [i, file] of files.entries()) {
       setBusy(files.length === 1 ? "AI is reading the file..." : `AI is reading file ${i + 1} of ${files.length}: ${file.name}`);
-      let doc: ProjectDocument | undefined;
-      try {
-        doc = await uploadDocument(file);
-      } catch {
-        // shown as "could not be uploaded" in the results
-      }
-      setResults((r) => [...r, { fileName: file.name, doc }]);
+      const result = await send(file, false);
+      setResults((r) => [...r, result]);
     }
     setBusy("");
     load();
@@ -152,7 +172,7 @@ export default function App({ user, onLogout, onChangePassword }: Props) {
   function onSaved(saved: ProjectDocument) {
     setEditing(null);
     setOpened((o) => (o?.id === saved.id ? saved : o));
-    setResults((r) => r.map((x) => (x.doc?.id === saved.id ? { ...x, doc: saved } : x)));
+    setResults((r) => r.map((x) => (x.doc?.id === saved.id ? { ...x, doc: saved } : x.existing?.id === saved.id ? { ...x, existing: saved } : x)));
     load();
   }
 
@@ -168,7 +188,7 @@ export default function App({ user, onLogout, onChangePassword }: Props) {
     if (!window.confirm(`Delete "${d.originalFileName}"? The file will be removed and cannot be recovered.`)) return;
     try {
       await deleteDocument(d.id);
-      setResults((r) => r.filter((x) => x.doc?.id !== d.id));
+      setResults((r) => r.filter((x) => x.doc?.id !== d.id && x.existing?.id !== d.id));
       await load();
     } catch {
       setError("Delete failed. Please try again.");
@@ -242,7 +262,11 @@ export default function App({ user, onLogout, onChangePassword }: Props) {
       </label>
 
       {error && <div className="error" role="alert">{error}</div>}
-      {results.length > 0 && <UploadResults results={results} onChange={setEditing} onClose={() => setResults([])} />}
+      {results.length > 0 && (
+        <UploadResults results={results} busy={busy !== ""} onChange={setEditing} onClose={() => setResults([])}
+                       onOpen={setOpened} onUploadAnyway={onUploadAnyway}
+                       onCancel={(result) => setResults((r) => r.filter((x) => x !== result))} />
+      )}
 
       <div className="folders" role="group" aria-label="Year folders">
         <button type="button" aria-pressed={filters.folder === ""} onClick={() => setFilter("folder", "")}>All files</button>

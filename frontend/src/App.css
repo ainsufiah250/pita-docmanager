@@ -65,6 +65,8 @@ button.primary:hover:not(:disabled) { background: var(--accent-dark); }
 .card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px; }
 .card { padding: 20px; }
 .error { background: #fdecea; color: #8c1d18; border: 1px solid #f3c4c0; padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px; }
+.warning { background: #fff8e1; color: #5c3b00; border: 1px solid #f0d68a; padding: 10px 14px; border-radius: var(--radius); }
+.warning p { margin: 0 0 6px; }
 .notice { background: #e9f1fb; color: #1d3f72; border: 1px solid #c4d7ef; padding: 10px 14px; border-radius: var(--radius); margin: 0 0 16px; }
 .empty { text-align: center; color: var(--muted); padding: 32px; }
 .hint { color: var(--muted); font-size: 13px; }
