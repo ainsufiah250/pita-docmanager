@@ -1,0 +1,73 @@
+/* Dashboard - chart colors and inks defined once, used by role below. */
+.dash {
+  --series-1: #0b6575;        /* the one data color (single series = no legend) */
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --baseline: var(--line-strong);
+  --hover-wash: var(--hover);
+}
+
+/* ---------- Stat tiles ---------- */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px;
+  text-align: left; font: inherit; color: var(--text-primary); display: grid; gap: 4px; align-content: start;
+}
+.tile.clickable { cursor: pointer; }
+.tile.clickable:hover, .tile.clickable:focus-visible { background: var(--hover-wash); }
+.tile-label { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.tile-value { font-size: 28px; font-weight: 600; }
+@media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile-hint { color: var(--text-secondary); font-size: 12px; }
+/* Status icon: the shape/letter carries the meaning, the color only supports it. */
+.dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+
+/* ---------- Chart cards ---------- */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; }
+.chart h2 { font-size: 16px; margin: 0 0 2px; }
+.chart-sub, .chart-note { color: var(--text-secondary); font-size: 13px; margin: 0 0 12px; }
+.chart-note { margin: 10px 0 0; }
+
+/* Hover tooltip, shared by bars and columns. The whole row/column is the hit target. */
+.tip {
+  display: none; position: absolute; z-index: 2; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  background: #191919; color: #fff; font-size: 12px; line-height: 1.4; padding: 6px 10px; border-radius: 6px;
+  white-space: nowrap; pointer-events: none; text-align: left;
+}
+.hbar-row:hover .tip, .hbar-row:focus-visible .tip,
+.col:hover .tip, .col:focus-visible .tip { display: block; }
+
+/* ---------- Horizontal bars (category) ---------- */
+.hbars { display: grid; gap: 2px; }
+.hbar-row {
+  position: relative; display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px;
+  border: 0; background: none; padding: 6px 4px; border-radius: 6px; cursor: pointer; font: inherit; text-align: left;
+}
+.hbar-row:hover, .hbar-row:focus-visible { background: var(--hover-wash); }
+.hbar-label { font-size: 13px; color: var(--text-primary); }
+.hbar-track { display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--baseline); min-height: 20px; }
+.hbar { height: 20px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; flex: none; }
+.hbar-value { font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* ---------- Columns (year) ---------- */
+.cols { display: flex; align-items: stretch; gap: 2px; height: 200px; border-bottom: 1px solid var(--baseline); padding-top: 18px; }
+.col {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  border: 0; background: none; padding: 0; cursor: pointer; font: inherit; border-radius: 6px 6px 0 0;
+}
+.col:hover, .col:focus-visible { background: var(--hover-wash); }
+.col-plot { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.col-bar { width: min(24px, 70%); background: var(--series-1); border-radius: 4px 4px 0 0; min-height: 2px; }
+.col-value { font-size: 12px; color: var(--text-primary); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.col-year {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
+  font-size: 11px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.chart .cols { margin-bottom: 24px; } /* room for the year labels under the baseline */
+
+/* ---------- "Show as table" ---------- */
+.table-view { margin-top: 12px; font-size: 13px; }
+.table-view summary { cursor: pointer; color: var(--text-secondary); }
+.table-view table { margin-top: 8px; border: 1px solid var(--line); }
+.table-view th, .table-view td { padding: 6px 10px; font-size: 13px; }
+.table-view td.num { text-align: right; font-variant-numeric: tabular-nums; }

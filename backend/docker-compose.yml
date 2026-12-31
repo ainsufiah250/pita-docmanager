@@ -1,0 +1,18 @@
+name: pita-docmanager
+
+services:
+  db:
+    image: postgres:16
+    container_name: pita-docmanager-db
+    environment:
+      POSTGRES_DB: docmanager
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5433:5432"
+    volumes:
+      - pita-docmanager-pgdata:/var/lib/postgresql/data
+
+volumes:
+  pita-docmanager-pgdata:
+    name: pita-docmanager-pgdata

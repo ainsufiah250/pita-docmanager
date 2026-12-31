@@ -1,0 +1,21 @@
+# Secrets: never upload
+.env
+*.env
+!.env.example
+
+# Private files: uploaded documents, database backups and reports
+backups/
+uploads/
+docs/*
+!docs/database.sql
+
+# Files that the computer makes again
+node_modules/
+dist/
+target/
+*.log
+
+# Local settings
+.claude/
+.vscode/
+.idea/

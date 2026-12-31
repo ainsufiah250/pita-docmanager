@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-Powered Document Management System - Prototype</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 24px; color: #222; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #666; margin-bottom: 18px; font-size: 13px; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+  button { padding: 6px 12px; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid #e3e3e3; padding: 6px 8px; text-align: left; }
+  th { background: #f3f3f3; }
+  tr.NEEDS_REVIEW { background: #fff4d6; }
+  tr.CONFIRMED { background: #e6f4ea; }
+  #msg { margin-left: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>AI-Powered Document Management System</h1>
+<div class="sub">Prototype: upload a project file, the AI extracts the project name, year and category, and the list shows the oldest projects first.</div>
+
+<div class="card">
+  <strong>1. Upload a project file (PDF, PNG or JPG)</strong><br><br>
+  <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg">
+  <button onclick="upload()">Upload and analyse</button>
+  <span id="msg"></span>
+</div>
+
+<div class="card">
+  <strong>2. Project files</strong>
+  <div style="margin: 10px 0;">
+    Search: <input type="text" id="q" placeholder="name, year, category..." oninput="load()">
+    Sort:
+    <select id="sort" onchange="load()">
+      <option value="oldest">Oldest first</option>
+      <option value="newest">Newest first</option>
+    </select>
+  </div>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>File</th><th>Project name</th><th>Year</th><th>Category</th>
+          <th>Confidence</th><th>Status</th><th>AI source</th><th>Action</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script>
+function cell(tr, text) {
+  const td = document.createElement('td');
+  td.textContent = text == null ? '' : text;
+  tr.appendChild(td);
+  return td;
+}
+
+async function load() {
+  const q = encodeURIComponent(document.getElementById('q').value);
+  const sort = document.getElementById('sort').value;
+  const res = await fetch('/api/documents?sort=' + sort + '&q=' + q);
+  const data = await res.json();
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = '';
+  data.forEach(d => {
+    const tr = document.createElement('tr');
+    tr.className = d.status;
+    cell(tr, d.id);
+    cell(tr, d.originalFileName);
+    cell(tr, d.projectName);
+    cell(tr, d.projectYear);
+    cell(tr, d.category);
+    cell(tr, Math.round(d.confidence * 100) + '%');
+    cell(tr, d.status);
+    cell(tr, d.aiSource);
+    const td = document.createElement('td');
+    if (d.status === 'NEEDS_REVIEW') {
+      const b = document.createElement('button');
+      b.textContent = 'Confirm / correct';
+      b.onclick = () => confirmDoc(d);
+      td.appendChild(b);
+    }
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  });
+}
+
+async function upload() {
+  const f = document.getElementById('file').files[0];
+  const msg = document.getElementById('msg');
+  if (!f) { msg.textContent = 'Choose a file first.'; return; }
+  msg.textContent = 'Analysing...';
+  const fd = new FormData();
+  fd.append('file', f);
+  const res = await fetch('/api/documents', { method: 'POST', body: fd });
+  const body = await res.json();
+  msg.textContent = res.ok ? 'Saved: ' + body.projectName + ' (' + body.projectYear + ')' : (body.error || 'Upload failed.');
+  document.getElementById('file').value = '';
+  load();
+}
+
+async function confirmDoc(d) {
+  const name = prompt('Project name:', d.projectName || '');
+  if (name === null) return;
+  const year = prompt('Project year:', d.projectYear || '');
+  if (year === null) return;
+  const category = prompt('Category:', d.category || '');
+  if (category === null) return;
+  await fetch('/api/documents/' + d.id + '/confirm', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectName: name, projectYear: year ? parseInt(year, 10) : null, category: category })
+  });
+  load();
+}
+
+load();
+</script>
+</body>
+</html>
